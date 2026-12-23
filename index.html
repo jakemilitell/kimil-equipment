@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KIMIL equipment</title>
+<meta name="claude:search" content="A shared equipment tracker for a construction company's truck driver and project managers. It lists every machine with where it is now, lets anyone move a machine or request a move, lets the driver mark pickups and deliveries, and keeps a log of every move. Black and yellow like heavy equipment. Also called a fleet board, equipment locator or machine dispatch log.">
+<meta name="theme-color" content="#16171a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Equipment">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efefec,#121315);--card:light-dark(#fff,#1d1e21);--ink:light-dark(#16171a,#f1f1ef);--mute:light-dark(#62656c,#a4a7ad);--line:light-dark(#d6d6d1,#313338);--yel:#f5b800;--yelInk:#16171a;--tr:#ff4f00;--chip:light-dark(#f3f3ef,#26272b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Geist,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--tr);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:760px;margin:0 auto;padding:0 calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#16171a;color:#fff;padding-top:env(safe-area-inset-top);position:sticky;top:0;z-index:5}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0 8px}
+.hrow h1{margin:0;font-size:24px;line-height:1.05;font-weight:700;letter-spacing:-.01em}
+.hrow h1 span{color:var(--yel)}
+.hz{height:8px;background:repeating-linear-gradient(-45deg,var(--yel) 0 12px,#16171a 12px 24px)}
+.gear{height:44px;min-width:44px;padding:0 12px;border-radius:10px;border:1px solid #3a3b40;background:none;color:#fff;font-size:14px;cursor:pointer}
+#sync{font-size:12px;color:#a9abb0}
+#sync.bad{color:#ff8a5c}
+nav{display:flex;gap:6px;padding:0 0 10px}
+nav button{flex:1;height:44px;border-radius:10px;border:0;background:#26272b;color:#d8d9dc;font-weight:600;font-size:15px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--yel);color:var(--yelInk)}
+nav b{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--tr);color:#fff;font-size:12px;line-height:20px}
+nav b:empty{display:none}
+#demo{background:var(--yel);color:#16171a;font-size:13px;padding:6px 14px;text-align:center}
+#demo[hidden]{display:none}
+</style>
+<header>
+  <div id="demo" hidden>Demo mode with sample data. Nothing syncs until you connect the Google Sheet in Settings.</div>
+  <div class="wrap">
+    <div class="hrow"><div><h1>KIMIL <span>equipment</span></h1><div id="sync">Loading…</div></div><button class="gear" id="openSet" aria-label="Settings">Settings</button></div>
+    <nav role="tablist"><button role="tab" id="tab-m" aria-selected="true">Machines</button><button role="tab" id="tab-v" aria-selected="false">Moves<b id="nMoves"></b></button><button role="tab" id="tab-l" aria-selected="false">Log</button></nav>
+  </div>
+  <div class="hz"></div>
+</header>
+
+<style>
+main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:8px;padding:12px 0 4px}
+.tools input,.tools select{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 12px;width:100%;font-size:16px}
+.counts{display:flex;gap:8px;flex-wrap:wrap;padding:6px 0 0;font-size:13px;color:var(--mute)}
+.counts button{height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:13px;color:var(--ink)}
+.counts button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+h2.cat{font-size:13px;font-weight:600;color:var(--mute);margin:18px 0 6px;text-transform:none}
+.list{display:grid;gap:6px}
+.m{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:start;padding:11px 12px;min-height:56px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.m strong{display:block;font-weight:600;font-size:16px;line-height:1.25}
+.m small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loc{font-size:13px;font-weight:600;padding:4px 10px;border-radius:14px;background:var(--chip);border:1px solid var(--line);white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+.loc.job{background:var(--yel);color:#16171a;border-color:var(--yel)}
+.loc.tr{background:var(--tr);color:#fff;border-color:var(--tr)}
+.empty{color:var(--mute);padding:24px 4px;text-align:center}
+</style>
+<main class="wrap">
+<section id="p-m">
+  <div class="tools"><input id="q" type="search" placeholder="Search unit, make, serial" aria-label="Search machines" autocomplete="off"><select id="fLoc" aria-label="Filter by location"></select></div>
+  <div class="counts" id="counts"></div>
+  <div id="mlist"></div>
+</section>
+
+<style>
+.mv{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.mv.tr{border-left:5px solid var(--tr)}.mv.rq{border-left:5px solid var(--yel)}
+.mv h3{margin:0;font-size:17px;line-height:1.25}
+.route{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:600}
+.route i{font-style:normal;color:var(--mute)}
+.meta{font-size:13px;color:var(--mute)}
+.note{font-size:14px;background:var(--chip);border-radius:8px;padding:6px 10px}
+.acts{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap}
+.btn{height:46px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;font-size:15px}
+.btn.pri{background:var(--yel);border-color:var(--yel);color:#16171a;flex:1}
+.btn.go{background:#16171a;color:#fff;border-color:#16171a;flex:1}
+:root[data-theme=dark] .btn.go{background:#f1f1ef;color:#16171a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.go{background:#f1f1ef;color:#16171a}}
+.btn:disabled{opacity:.5}
+.sub{font-size:15px;font-weight:600;margin:20px 0 8px}
+.bigbtn{width:100%;height:52px;margin-top:12px;border-radius:12px;border:2px dashed var(--line);background:none;font-weight:600;cursor:pointer;color:var(--ink)}
+</style>
+<section id="p-v" hidden>
+  <button class="bigbtn" id="newReq">+ Request a move</button>
+  <div class="sub">Open</div>
+  <div class="list" id="open"></div>
+  <div class="sub">Delivered recently</div>
+  <div class="list" id="done"></div>
+</section>
+
+<style>
+.lg{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.lg time{font:500 12px/1.35 "Geist Mono",monospace;color:var(--mute)}
+.lg strong{font-weight:600}
+.lg div div{font-size:14px}
+</style>
+<section id="p-l" hidden>
+  <div class="tools" style="grid-template-columns:1fr"><input id="lq" type="search" placeholder="Filter by machine, job or person" aria-label="Filter log" autocomplete="off"></div>
+  <div id="llist"></div>
+</section>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet[hidden]{display:none}
+.panel{background:var(--bg);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px calc(16px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+.panel h2{margin:0;font-size:24px;line-height:1.1}
+.panel .x{float:right;height:44px;width:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-size:20px;cursor:pointer}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14px;margin:12px 0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;overflow-wrap:anywhere}
+.fl{display:grid;gap:10px;margin-top:12px}
+.fl label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.fl input,.fl select,.fl textarea{height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px;width:100%}
+.fl textarea{height:72px;padding:10px 12px}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px}
+.seg2 button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
+.seg2 button[aria-pressed=true]{background:#16171a;color:#fff;border-color:#16171a}
+.err{color:var(--tr);font-size:14px;margin:8px 0 0}
+.err:empty{display:none}
+.hist{margin-top:16px}
+.hist div{font-size:14px;padding:6px 0;border-top:1px solid var(--line)}
+.hist time{font:500 12px "Geist Mono",monospace;color:var(--mute);margin-right:8px}
+.small{font-size:13px;color:var(--mute)}
+</style>
+<div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT" id="panel"></div></div>
+
+<style>
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16171a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;max-width:90vw}
+#toast:empty{display:none}
+</style>
+<div id="toast" role="status"></div>
+
+<script>
+const SEED=[{"id":"E001","cat":"Articulated dump","name":"2019 Bell B20E","info":"Articulated dump","sn":"B93A620EC02109064"},{"id":"E002","cat":"Dozer","name":"1979 Case 850B","info":"Dozer","sn":"7078606"},{"id":"E003","cat":"Dozer","name":"1997 CAT D4H","info":"Dozer","sn":"9DB01760"},{"id":"E004","cat":"Excavator","name":"2013 CAT 321D","info":"Excavator w/ 24\", 42\", 60\" buckets; 2021 NPK GH10 hammer SN 137610","sn":"MPG00612"},{"id":"E005","cat":"Excavator","name":"2014 Komatsu PC160","info":"Excavator","sn":"25941"},{"id":"E006","cat":"Excavator","name":"2018 Komatsu PC138","info":"Excavator","sn":"52500"},{"id":"E007","cat":"Excavator","name":"2020 Kubota KX080-4S2S3","info":"Excavator","sn":"KBCDZ84CCL3H10740"},{"id":"E008","cat":"Excavator","name":"2020 Kubota K008T4","info":"Mini excavator w/ 2022 Epiroc hyd breaker SN BES154149","sn":"KBCAZ03CCL3J44098"},{"id":"E009","cat":"Excavator","name":"2021 CAT 325","info":"Excavator w/ hyd coupler & 72\", 42\", 24\" buckets","sn":"TEL10457"},{"id":"E010","cat":"Excavator","name":"2022 Komatsu PC138USLC-11","info":"Excavator","sn":"30132"},{"id":"E011","cat":"Excavator","name":"2023 CAT 308 CR","info":"Excavator","sn":"GG808252"},{"id":"E012","cat":"Excavator","name":"2023 Kubota KX080-4S2R3","info":"Excavator","sn":"KBCDZ84CKP3F15658"},{"id":"E013","cat":"Excavator","name":"2024 Kubota KX040-4R1A","info":"Excavator w/ canopy (listed as LX040-4R1A)","sn":"KBCDZ15CCP3K51565"},{"id":"E014","cat":"Excavator","name":"2025 Komatsu PC138USLC-11","info":"Excavator w/ 24\" & 60\" buckets","sn":"C31741"},{"id":"E015","cat":"Excavator","name":"2025 Kubota KX018-4R1","info":"Mini excavator","sn":"KBCGF15CTSZD48555"},{"id":"E016","cat":"Excavator","name":"2025 CAT 308","info":"Excavator","sn":"GJ300115"},{"id":"E017","cat":"Excavator","name":"2025 Kubota U10-5","info":"Mini excavator","sn":"KBCAZ16CPR3C11643"},{"id":"E018","cat":"Excavator","name":"2026 Kubota KX040-5R3","info":"Mini excavator w/ cab","sn":"KBCDZ18CPS3K15110"},{"id":"E019","cat":"Attachment","name":"2022 NPK hammer","info":"Hydraulic hammer for CAT 308s","sn":"137761"},{"id":"E020","cat":"Attachment","name":"2019 Epiroc #550","info":"Hydraulic breaker RX4-KX91-040","sn":"BES122480"},{"id":"E021","cat":"Attachment","name":"Chicago Pneumatic RX2","info":"Hydraulic breaker for KX018","sn":"BES060904"},{"id":"E022","cat":"Attachment","name":"CAT skid steer breaker","info":"Skid steer breaker","sn":""},{"id":"E023","cat":"Loader","name":"1988 CAT IT28","info":"Loader","sn":"55D00559"},{"id":"E024","cat":"Loader","name":"1994 CAT 950F","info":"Loader","sn":"8TK01806"},{"id":"E025","cat":"Loader","name":"2013 Komatsu WA200","info":"Loader · plate 17948SM","sn":"71889"},{"id":"E026","cat":"Loader","name":"2020 CAT 914","info":"Loader · EQ171189","sn":"JC300249"},{"id":"E027","cat":"Loader","name":"2023 EMAX 20S","info":"Cab loader","sn":"EM20T08829"},{"id":"E028","cat":"Skid steer","name":"2022 CAT 299D3","info":"Track loader","sn":"DY908321"},{"id":"E029","cat":"Skid steer","name":"2022 CAT 232D3","info":"Skid steer w/ 56\" bucket","sn":"GJ500640"},{"id":"E030","cat":"Skid steer","name":"2023 Kubota SVL97","info":"Track loader","sn":"KBCZ064CKP1J179734"},{"id":"E031","cat":"Skid steer","name":"2025 Kubota SVL97-3HFCC","info":"Track loader w/ cab","sn":"KBCZ065CCS1G14077"},{"id":"E032","cat":"Skid steer","name":"2025 Kubota SCL-1000","info":"Stand-on compact loader","sn":"KBXLCA1UCRLJ18060"},{"id":"E033","cat":"Skid steer","name":"2025 CAT 275","info":"Track skid steer (CTL)","sn":"R8Y10244"},{"id":"E034","cat":"Backhoe","name":"2004 CAT 420D","info":"Backhoe · plate 38553SC","sn":"CAT0420DCBLN11392"},{"id":"E035","cat":"Lift","name":"2005 Genie GS-2668RT","info":"Scissor lift","sn":""},{"id":"E036","cat":"Lift","name":"2006 JLG 450AJ","info":"Boom lift","sn":"300098402"},{"id":"E037","cat":"Lift","name":"2015 Skyjack SJIII-3219","info":"Scissor lift 32x19","sn":"22081138"},{"id":"E038","cat":"Lift","name":"2017 Skyjack SJ16","info":"Vertical mast lift","sn":"14010061"},{"id":"E039","cat":"Lift","name":"2018 Skyjack SJ6832","info":"Scissor lift 4WD","sn":"37013766"},{"id":"E040","cat":"Lift","name":"2018 Skyjack SJIII-4632","info":"Scissor lift","sn":"70039219"},{"id":"E041","cat":"Lift","name":"2020 Skyjack SJIII-3219","info":"Scissor lift","sn":"22148083"},{"id":"E042","cat":"Lift","name":"2020 Skyjack SJ4732","info":"32/46 scissor lift","sn":"A10200151 2"},{"id":"E043","cat":"Lift","name":"2024 Skyjack SJ20","info":"Scissor lift","sn":"A60100673 8"},{"id":"E044","cat":"Lift","name":"2026 Skyjack SJ20","info":"Scissor lift","sn":"A60101716 7"},{"id":"E045","cat":"Lift","name":"2026 Skyjack 3219","info":"Scissor lift 32x19","sn":"A10007324 2"},{"id":"E046","cat":"Tamper","name":"2002 Wacker BS600","info":"Jumping jack","sn":"5246219"},{"id":"E047","cat":"Tamper","name":"Wacker #3 (2014)","info":"Plate tamper DPU6555H","sn":"1040051"},{"id":"E048","cat":"Tamper","name":"Wacker #6 (2017)","info":"Plate tamper DPU6555HE","sn":"10673761"},{"id":"E049","cat":"Tamper","name":"Wacker #7 (2019)","info":"Tamper","sn":"11063281"},{"id":"E050","cat":"Tamper","name":"2020 tamper","info":"Tamper, purchased 8/24/20","sn":"11117264"},{"id":"E051","cat":"Tamper","name":"Wacker #9 (2021)","info":"Plate tamper DPU6555HEH","sn":"11409380"},{"id":"E052","cat":"Tamper","name":"Wacker #10 (2022)","info":"Plate tamper DPU6555HEH","sn":"11581497"},{"id":"E053","cat":"Tamper","name":"Wacker #11 (2022)","info":"Plate tamper DPU6555HEH","sn":"11630160"},{"id":"E054","cat":"Tamper","name":"Wacker #12 (2026)","info":"Plate tamper DPU6555HEH","sn":"12256506"},{"id":"E055","cat":"Snow","name":"2020 Ventrac 2100C","info":"Sidewalk snow vehicle (SSV)","sn":"2100C-BP20316"},{"id":"E056","cat":"Snow","name":"Ventrac ND540","info":"54\" snow plow","sn":"ND540-AB01206"},{"id":"E057","cat":"Snow","name":"2023 Ventrac NX340","info":"Snowblower","sn":"NX340-AA02475"},{"id":"E058","cat":"Snow","name":"2023 48\" snowblower","info":"BEREMXSB48","sn":"22R013123"},{"id":"E059","cat":"Misc","name":"2018 Vactron LP573","info":"Vacuum · plate CK31090","sn":"181650"},{"id":"E060","cat":"Misc","name":"2017 Envirosight Rovver","info":"Sewer inspection camera RM200B/CS65X","sn":"5611850"},{"id":"E061","cat":"Misc","name":"2021 floor saw","info":"11HP propane CC1811HEXL-P-20","sn":"168215"},{"id":"E062","cat":"Misc","name":"Gas floor saw","info":"Floor saw","sn":""},{"id":"E063","cat":"Misc","name":"#2 Diamond saw","info":"Saw","sn":""},{"id":"E064","cat":"Misc","name":"Stihl TS400","info":"Cut-off saw","sn":""},{"id":"E065","cat":"Misc","name":"2005 Sullivan D210Q","info":"Air compressor","sn":""},{"id":"E066","cat":"Misc","name":"2010 Kubota RTV500-A","info":"UTV (Josh)","sn":"18426"},{"id":"E067","cat":"Misc","name":"2012 Bobcat sweeper","info":"84\" sweeper","sn":"A00A01549"},{"id":"E068","cat":"Misc","name":"2007 Laymor 8HC","info":"Sweeper w/ equipment","sn":"32029"},{"id":"E069","cat":"Misc","name":"2015 John Deere","info":"Tractor","sn":"1KV4044REFH240003"},{"id":"E070","cat":"Misc","name":"2001 CAT forklift","info":"Forklift OC06823","sn":"55095"},{"id":"E071","cat":"Misc","name":"Amida arrow board","info":"Arrow board SLB15","sn":""},{"id":"E072","cat":"Misc","name":"Allmond light tower","info":"Light tower","sn":""},{"id":"E073","cat":"Misc","name":"Concrete mixer","info":"Mixer","sn":""},{"id":"E074","cat":"Misc","name":"Kevin's sewer machine","info":"Sewer machine","sn":""},{"id":"E075","cat":"Pump","name":"4\" diesel trash pump","info":"Blue tow-behind pump (GR)","sn":""},{"id":"E076","cat":"Pump","name":"4\" Honda gas pump","info":"Gas pump","sn":""},{"id":"E077","cat":"Pump","name":"Rice pump","info":"Pump","sn":""},{"id":"E078","cat":"Generator","name":"Denyo generator","info":"Generator","sn":"7107349"},{"id":"E079","cat":"Generator","name":"Wacker 3800","info":"Generator","sn":""},{"id":"E080","cat":"Generator","name":"Multiquip tow-behind","info":"Tow-behind genset","sn":""},{"id":"E081","cat":"Generator","name":"Generac 7000EXL","info":"Shop generator 1470-0","sn":""},{"id":"E082","cat":"Generator","name":"Eaton (office)","info":"Office generator","sn":""}];
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem("kq-"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("kq-"+k,JSON.stringify(v))}catch(e){}}};
+// api link from ?api=
+try{const u=new URL(location.href),a=u.searchParams.get("api");if(a&&/^https:\/\/script\.google(usercontent)?\.com\//.test(a)){LS.set("api",a);u.searchParams.delete("api");history.replaceState(null,"",u.pathname+u.search+u.hash)}}catch(e){}
+let API=LS.get("api",""),ME=LS.get("me",""),D=LS.get("cache",null),tab="m",fLoc=LS.get("fLoc",""),busy=false;
+const demo=()=>!API;
+
+/* ---------- demo backend (same rules as the Sheet script) ---------- */
+function demoData(){
+  const t=Date.now(),iso=d=>new Date(d).toISOString();
+  const jobs=["YMCA Amherst","School 44 townhomes","McCoy Young Commons","Lactalis"];
+  const m=SEED.map((r,i)=>({...r,location:i%5===0?jobs[i%4]:i%7===0?"Shop":"Yard",since:iso(t-(i+1)*36e5*7),by:"Sample"}));
+  return {ok:true,machines:m,locations:["Yard","Shop",...jobs],moves:[
+    {id:"R1",machine:"E011",from:"Yard",to:"YMCA Amherst",needBy:"",note:"Need it for the storm tie-in",status:"Requested",requestedBy:"Sample PM",created:iso(t-3e6)},
+    {id:"R2",machine:"E030",from:"Yard",to:"Lactalis",needBy:"",note:"",status:"In transit",requestedBy:"Sample PM",created:iso(t-9e6),pickedUp:iso(t-2e6),driver:"Sample driver"}],
+    log:[{time:iso(t-2e6),machine:"E030",name:"2023 Kubota SVL97",from:"Yard",to:"In transit",by:"Sample driver",note:"To Lactalis"},{time:iso(t-8e7),machine:"E006",name:"2018 Komatsu PC138",from:"Yard",to:"School 44 townhomes",by:"Sample PM",note:""}]};
+}
+function demoPost(b){
+  const d=D,now=new Date().toISOString(),by=b.by,m=id=>d.machines.find(x=>x.id===id);
+  const loc=n=>{if(n&&n!=="In transit"&&!d.locations.some(x=>x.toLowerCase()===n.toLowerCase()))d.locations.push(n)};
+  const rel=(x,to,note)=>{d.log.unshift({time:now,machine:x.id,name:x.name,from:x.location,to,by,note:note||""});Object.assign(x,{location:to,since:now,by})};
+  if(b.action==="move"){loc(b.to);rel(m(b.id),b.to,b.note)}
+  else if(b.action==="request"){loc(b.to);const x=m(b.id);d.moves.push({id:"R"+Date.now(),machine:x.id,from:x.location,to:b.to,needBy:b.needBy||"",note:b.note||"",status:"Requested",requestedBy:by,created:now})}
+  else{const mv=d.moves.find(r=>r.id===b.moveId),x=m(mv.machine);
+    if(b.action==="pickup"){Object.assign(mv,{status:"In transit",pickedUp:now,driver:by});rel(x,"In transit","To "+mv.to)}
+    if(b.action==="deliver"){Object.assign(mv,{status:"Delivered",delivered:now,driver:mv.driver||by});rel(x,mv.to,mv.note)}
+    if(b.action==="cancel"){Object.assign(mv,{status:"Canceled",delivered:now})}}
+  return JSON.parse(JSON.stringify(d));
+}
+
+/* ---------- sync ---------- */
+function stamp(ok,msg){const s=$("sync");s.classList.toggle("bad",!ok);s.textContent=msg}
+async function load(quiet){
+  if(demo()){if(!D||!D.demo){D=demoData();D.demo=true}render();stamp(true,"Demo data");return}
+  try{
+    const r=await fetch(API,{cache:"no-store"});const j=await r.json();if(!j.ok)throw new Error(j.error||"Sheet error");
+    D=j;LS.set("cache",D);render();stamp(true,"Synced "+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}));
+  }catch(e){stamp(false,D?"Offline. Showing last sync.":"Can't reach the sheet. Check Settings.");if(D)render()}
+}
+async function post(b){
+  if(!ME){askName();throw new Error("name")}
+  b.by=ME;
+  if(demo()){D=demoPost(b);D.demo=true;render();return}
+  const r=await fetch(API,{method:"POST",body:JSON.stringify(b)});const j=await r.json();
+  if(!j.ok)throw new Error(j.error||"Sheet error");D=j;LS.set("cache",D);render();stamp(true,"Synced "+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}));
+}
+let toastT;function toast(t){$("toast").textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>$("toast").textContent="",2600)}
+
+/* ---------- helpers ---------- */
+const when=s=>{if(!s)return"";const d=new Date(s);if(isNaN(d))return String(s);const diff=(Date.now()-d)/864e5;
+  const tm=d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+  return diff<1&&d.getDate()===new Date().getDate()?"Today "+tm:diff<2&&d.getDate()===new Date(Date.now()-864e5).getDate()?"Yesterday "+tm:d.toLocaleDateString("en-US",{month:"short",day:"numeric"})+" "+tm};
+const dshort=s=>{if(!s)return"";const d=new Date(/^\d{4}-\d\d-\d\d$/.test(s)?s+"T12:00":s);return isNaN(d)?String(s):d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})};
+const locCls=l=>l==="In transit"?"loc tr":l==="Yard"||l==="Shop"?"loc":"loc job";
+const byId=id=>D.machines.find(m=>m.id===id)||{name:id};
+
+/* ---------- render ---------- */
+function render(){
+  if(!D)return;
+  $("demo").hidden=!demo();
+  const open=D.moves.filter(m=>m.status==="Requested"||m.status==="In transit");
+  $("nMoves").textContent=open.length||"";
+  // location filter
+  const locs=[...new Set([...D.locations,...D.machines.map(m=>m.location)])].filter(Boolean);
+  $("fLoc").innerHTML=`<option value="">All locations</option>`+locs.map(l=>`<option ${l===fLoc?"selected":""}>${esc(l)}</option>`).join("");
+  const by={};D.machines.forEach(m=>by[m.location]=(by[m.location]||0)+1);
+  $("counts").innerHTML=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([l,n])=>`<button data-l="${esc(l)}" aria-pressed="${l===fLoc}">${esc(l)} · ${n}</button>`).join("");
+  drawMachines();drawMoves(open);drawLog();
+}
+function drawMachines(){
+  const q=$("q").value.trim().toLowerCase();
+  const list=D.machines.filter(m=>(!fLoc||m.location===fLoc)&&(!q||[m.name,m.info,m.sn,m.cat,m.location].join(" ").toLowerCase().includes(q)));
+  if(!list.length){$("mlist").innerHTML=`<p class="empty">No machines match.</p>`;return}
+  const cats=[...new Set(list.map(m=>m.cat))];
+  $("mlist").innerHTML=cats.map(c=>`<h2 class="cat">${esc(c)}</h2><div class="list">`+list.filter(m=>m.cat===c).map(m=>`<button class="m" data-id="${esc(m.id)}"><span><strong>${esc(m.name)}</strong><small>${esc(m.info)}</small></span><span class="${locCls(m.location)}">${esc(m.location)}</span></button>`).join("")+`</div>`).join("");
+}
+function moveCard(mv){
+  const m=byId(mv.machine),st=mv.status;
+  const act=st==="Requested"?`<button class="btn pri" data-a="pickup" data-mv="${esc(mv.id)}">Picked up</button><button class="btn" data-a="cancel" data-mv="${esc(mv.id)}">Cancel</button>`
+    :st==="In transit"?`<button class="btn go" data-a="deliver" data-mv="${esc(mv.id)}">Delivered to ${esc(mv.to)}</button>`:"";
+  const meta=st==="Requested"?`Requested by ${esc(mv.requestedBy)} · ${esc(when(mv.created))}`:st==="In transit"?`Picked up by ${esc(mv.driver)} · ${esc(when(mv.pickedUp))}`:`${esc(st)} · ${esc(when(mv.delivered))}${mv.driver?" · "+esc(mv.driver):""}`;
+  return `<div class="mv ${st==="In transit"?"tr":st==="Requested"?"rq":""}"><h3>${esc(m.name)}</h3><div class="route">${esc(mv.from)} <i>→</i> ${esc(mv.to)}</div>${mv.needBy?`<div class="meta"><b>Needed by ${esc(dshort(mv.needBy))}</b></div>`:""}${mv.note?`<div class="note">${esc(mv.note)}</div>`:""}<div class="meta">${meta}</div>${act?`<div class="acts">${act}</div>`:""}</div>`;
+}
+function drawMoves(open){
+  open.sort((a,b)=>(a.status==="In transit"?0:1)-(b.status==="In transit"?0:1)||String(a.needBy||"9").localeCompare(String(b.needBy||"9")));
+  $("open").innerHTML=open.length?open.map(moveCard).join(""):`<p class="empty">No open moves.</p>`;
+  const done=D.moves.filter(m=>m.status==="Delivered"||m.status==="Canceled").sort((a,b)=>String(b.delivered).localeCompare(String(a.delivered))).slice(0,15);
+  $("done").innerHTML=done.length?done.map(moveCard).join(""):`<p class="empty">Nothing yet.</p>`;
+}
+function drawLog(){
+  const q=$("lq").value.trim().toLowerCase();
+  const l=D.log.filter(r=>!q||[r.name,r.from,r.to,r.by,r.note].join(" ").toLowerCase().includes(q)).slice(0,250);
+  $("llist").innerHTML=l.length?l.map(r=>`<div class="lg"><time>${esc(when(r.time)).replace(" ","<br>")}</time><div><strong>${esc(r.name)}</strong><div>${esc(r.from)} → ${esc(r.to)}</div><div class="small">${esc(r.by)}${r.note?" · "+esc(r.note):""}</div></div></div>`).join(""):`<p class="empty">No moves logged yet.</p>`;
+}
+
+/* ---------- sheets (dialogs) ---------- */
+function openSheet(html){$("panel").innerHTML=html;$("sheet").hidden=false;$("panel").querySelector("input,select,button")?.focus()}
+function closeSheet(){$("sheet").hidden=true;$("panel").innerHTML=""}
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet"||e.target.closest(".x"))closeSheet()});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("sheet").hidden)closeSheet()});
+const locSelect=(id,cur)=>`<select id="${id}">${D.locations.filter(l=>l!==cur).map(l=>`<option>${esc(l)}</option>`).join("")}<option value="__new">+ New job or place…</option></select>`;
+const machSelect=()=>`<select id="fm">${D.machines.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.location)})</option>`).join("")}</select>`;
+function moveForm(m){
+  return `<div class="seg2" role="group" aria-label="Move type"><button data-mode="now" aria-pressed="true">Moved it now</button><button data-mode="req" aria-pressed="false">Request for driver</button></div>
+  <div class="fl">${m?"":`<label>Machine${machSelect()}</label>`}
+  <label>To${locSelect("fTo",m?.location)}</label>
+  <label id="fNewL" hidden>New job or place name<input id="fNew" maxlength="40" autocomplete="off"></label>
+  <label id="fNeedL" hidden>Needed by<input type="date" id="fNeed"></label>
+  <label>Note (optional)<textarea id="fNote" maxlength="200"></textarea></label>
+  <p class="err" id="fErr"></p>
+  <button class="btn pri" id="fGo" style="height:52px">Save move</button></div>`;
+}
+function wireMove(mid){
+  let mode="now";
+  const p=$("panel");
+  p.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;p.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",x===b));$("fNeedL").hidden=mode!=="req";$("fGo").textContent=mode==="req"?"Send request":"Save move"});
+  $("fTo").onchange=()=>{$("fNewL").hidden=$("fTo").value!=="__new";if(!$("fNewL").hidden)$("fNew").focus()};
+  $("fNewL").hidden=$("fTo").value!=="__new";
+  $("fGo").onclick=async()=>{
+    const id=mid||$("fm").value,to=($("fTo").value==="__new"?$("fNew").value:$("fTo").value).trim();
+    if(!to){$("fErr").textContent="Pick where it's going.";return}
+    const cur=byId(id).location;if(mode==="now"&&to===cur){$("fErr").textContent="It's already there.";return}
+    $("fGo").disabled=true;$("fGo").textContent="Saving…";
+    try{await post(mode==="now"?{action:"move",id,to,note:$("fNote").value}:{action:"request",id,to,needBy:$("fNeed").value,note:$("fNote").value});closeSheet();toast(mode==="now"?"Moved to "+to:"Request sent")}
+    catch(e){if(e.message!=="name"){$("fErr").textContent="Didn't save. Check signal and try again.";$("fGo").disabled=false;$("fGo").textContent="Try again"}}
+  };
+}
+function openMachine(id){
+  const m=byId(id),hist=D.log.filter(r=>r.machine===id).slice(0,8),pend=D.moves.find(x=>x.machine===id&&(x.status==="Requested"||x.status==="In transit"));
+  openSheet(`<button class="x" aria-label="Close">×</button><h2 id="shT">${esc(m.name)}</h2>
+  <p style="margin:6px 0 0"><span class="${locCls(m.location)}">${esc(m.location)}</span> <span class="small">since ${esc(when(m.since))}${m.by?" · "+esc(m.by):""}</span></p>
+  <dl class="kv"><dt>Type</dt><dd>${esc(m.info)}</dd>${m.sn?`<dt>Serial</dt><dd class="num">${esc(m.sn)}</dd>`:""}<dt>ID</dt><dd>${esc(m.id)}</dd></dl>
+  ${pend?`<div class="note">Open move: ${esc(pend.from)} → ${esc(pend.to)} (${esc(pend.status)})</div>`:""}
+  ${moveForm(m)}
+  <div class="hist"><div class="small" style="border:0">Recent moves</div>${hist.length?hist.map(r=>`<div><time>${esc(when(r.time))}</time>${esc(r.from)} → ${esc(r.to)} <span class="small">· ${esc(r.by)}</span></div>`).join(""):`<div class="small">None logged yet.</div>`}</div>`);
+  wireMove(id);
+}
+function openRequest(){
+  openSheet(`<button class="x" aria-label="Close">×</button><h2 id="shT">Move a machine</h2>${moveForm(null)}`);
+  wireMove(null);
+  $("panel").querySelector('[data-mode="req"]').click();
+}
+function askName(){
+  openSheet(`<h2 id="shT">Who's using this phone?</h2><p class="small">Your name goes on every move in the log.</p><div class="fl"><label>Your name<input id="nm" maxlength="40" autocomplete="name" value="${esc(ME)}"></label><button class="btn pri" id="nmGo" style="height:52px">Save</button></div>`);
+  $("nmGo").onclick=()=>{const v=$("nm").value.trim();if(!v)return;ME=v;LS.set("me",ME);closeSheet();toast("Hi "+ME)};
+}
+function openSettings(){
+  const link=API?location.origin+location.pathname+"?api="+encodeURIComponent(API):"";
+  openSheet(`<button class="x" aria-label="Close">×</button><h2 id="shT">Settings</h2><div class="fl">
+  <label>Your name<input id="sNm" maxlength="40" value="${esc(ME)}" autocomplete="name"></label>
+  <label>Google Sheet web app URL<input id="sApi" value="${esc(API)}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" inputmode="url"></label>
+  <p class="small">Leave the URL empty to use demo data.</p>
+  <button class="btn pri" id="sGo" style="height:52px">Save</button>
+  ${link?`<label>Crew setup link<input id="sLink" readonly value="${esc(link)}"></label><button class="btn" id="sCopy">Copy crew link</button><p class="small">Send this link to the driver and PMs. Opening it once connects their phone. Keep it inside the company, since anyone with it can make changes.</p>`:""}
+  <button class="btn" id="sRef">Refresh now</button></div>`);
+  $("sGo").onclick=()=>{ME=$("sNm").value.trim();LS.set("me",ME);const a=$("sApi").value.trim();
+    if(a&&!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(a)){toast("That URL should end in /exec");return}
+    if(a!==API){API=a;LS.set("api",API);D=null;LS.set("cache",null)}closeSheet();load()};
+  $("sRef").onclick=()=>{closeSheet();load()};
+  if($("sCopy"))$("sCopy").onclick=async()=>{try{await navigator.clipboard.writeText(link);toast("Link copied")}catch(e){$("sLink").select();toast("Select and copy the link")}};
+}
+
+/* ---------- events ---------- */
+function show(t){tab=t;["m","v","l"].forEach(k=>{$("p-"+k).hidden=k!==t;$("tab-"+k).setAttribute("aria-selected",k===t)});scrollTo(0,0)}
+["m","v","l"].forEach(k=>$("tab-"+k).onclick=()=>show(k));
+$("q").oninput=drawMachines;$("lq").oninput=drawLog;
+$("fLoc").onchange=()=>{fLoc=$("fLoc").value;LS.set("fLoc",fLoc);render()};
+$("counts").onclick=e=>{const b=e.target.closest("[data-l]");if(!b)return;fLoc=fLoc===b.dataset.l?"":b.dataset.l;LS.set("fLoc",fLoc);render()};
+$("mlist").onclick=e=>{const b=e.target.closest(".m");if(b)openMachine(b.dataset.id)};
+$("newReq").onclick=openRequest;
+$("openSet").onclick=openSettings;
+document.querySelector("main").addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;
+  b.disabled=true;const t=b.textContent;b.textContent="Saving…";
+  try{await post({action:b.dataset.a,moveId:b.dataset.mv});toast(b.dataset.a==="pickup"?"Marked picked up":b.dataset.a==="deliver"?"Delivered":"Request canceled")}
+  catch(err){if(err.message!=="name")toast("Didn't save. Check signal.");b.disabled=false;b.textContent=t}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(true)});
+setInterval(()=>{if(!document.hidden&&$("sheet").hidden)load(true)},60000);
+addEventListener("claude:export",e=>D&&e.detail.setRows("#mlist",D.machines.map(m=>({Machine:m.name,Type:m.cat,Details:m.info,Serial:m.sn,Location:m.location,Since:m.since}))));
+render();load();
+if(!ME)setTimeout(askName,400);
+if("serviceWorker" in navigator&&location.hostname.endsWith("github.io"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
